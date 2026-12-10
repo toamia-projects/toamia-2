@@ -1,0 +1,1543 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>טועמיה - כרטיסים, סורק וניהול מוזמנים</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Heebo', 'system-ui', '-apple-system', 'sans-serif'],
+          },
+          colors: {
+            shabbat: {
+              bg: '#F7F1E5',
+              surface: '#FFFDF9',
+              card: '#FAF4E8',
+              border: '#E5D8C3',
+              ink: '#2B1E14',
+              muted: '#6F5B4A',
+              accent: '#8B4513',
+              accentHover: '#6E340B',
+              gold: '#C58B2A',
+              goldSoft: '#F6E7C8',
+              sage: '#2F6B4F',
+              sageSoft: '#E3F1EA',
+              wine: '#9B2C2C',
+              wineSoft: '#FDE8E8',
+            }
+          },
+          boxShadow: {
+            warm: '0 8px 24px -6px rgba(66, 40, 18, 0.08), 0 2px 6px -1px rgba(66, 40, 18, 0.04)',
+            ticket: '0 14px 32px -8px rgba(43, 30, 20, 0.14)',
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      background-color: #F7F1E5;
+      color: #2B1E14;
+      font-family: 'Heebo', system-ui, -apple-system, sans-serif;
+    }
+    .ticket-perforation {
+      background-image: radial-gradient(circle at 0 50%, #F7F1E5 9px, transparent 9.5px),
+                        radial-gradient(circle at 100% 50%, #F7F1E5 9px, transparent 9.5px);
+      background-size: 100% 20px;
+      background-repeat: no-repeat;
+    }
+    .dashed-divider {
+      border-top: 2px dashed #DECDAE;
+    }
+  </style>
+</head>
+<body class="bg-shabbat-bg text-shabbat-ink min-h-screen pb-28 sm:pb-24 antialiased selection:bg-shabbat-goldSoft selection:text-shabbat-ink">
+
+  <!-- Toast / Message Banner (replaces alert/confirm) -->
+  <div id="toastBanner" class="fixed top-4 left-1/2 -translate-x-1/2 z-50 hidden max-w-[92vw] sm:max-w-md w-full px-4 py-3 rounded-2xl bg-shabbat-ink text-shabbat-surface shadow-lg border border-shabbat-gold/40 text-sm font-medium flex items-center justify-between gap-3 transition-all">
+    <span id="toastText"></span>
+    <button type="button" onclick="hideToast()" class="text-shabbat-goldSoft hover:text-white font-bold px-2 py-0.5 rounded-lg">✕</button>
+  </div>
+
+  <!-- Top Header -->
+  <header class="sticky top-0 z-30 bg-shabbat-surface/95 backdrop-blur border-b border-shabbat-border">
+    <div class="max-w-3xl mx-auto px-4 py-3 flex items-center justify-between gap-2 flex-wrap">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <span class="inline-flex items-center justify-center w-9 h-9 rounded-xl bg-shabbat-goldSoft text-shabbat-accent font-extrabold text-lg border border-shabbat-border shrink-0">#</span>
+        <div class="min-w-0">
+          <div class="flex items-center gap-2 flex-wrap">
+            <h1 id="headerEventTitle" class="text-lg sm:text-xl font-extrabold text-shabbat-ink truncate">טועמיה</h1>
+            <span id="headerRoomBadge" class="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-shabbat-card border border-shabbat-border text-shabbat-muted">חדר: main</span>
+            <span id="headerSyncBadge" class="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-shabbat-sageSoft text-shabbat-sage border border-shabbat-sage/20">מסונכרן</span>
+          </div>
+          <p id="headerSubtitlePrice" class="text-xs sm:text-sm text-shabbat-muted truncate">התוועדות שירים, ניגונים וחמין • 15 ₪</p>
+        </div>
+      </div>
+
+      <!-- Admin Switch / Status Button -->
+      <div class="flex items-center gap-2">
+        <button id="adminToggleBtn" type="button" onclick="handleAdminButtonClick()" class="px-3 py-1.5 rounded-xl text-xs sm:text-sm font-bold border transition flex items-center gap-1.5 cursor-pointer bg-shabbat-card hover:bg-shabbat-goldSoft text-shabbat-ink border-shabbat-border">
+          <span id="adminBtnIcon">🔒</span>
+          <span id="adminBtnLabel">מצב מנהל</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Container -->
+  <main class="max-w-3xl mx-auto px-4 pt-4 space-y-4">
+
+    <!-- Home Screen Install Banner -->
+    <section id="installBanner" class="bg-shabbat-card border border-shabbat-border rounded-2xl p-3.5 sm:p-4 shadow-warm flex items-center justify-between gap-3 flex-wrap">
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="w-10 h-10 rounded-xl bg-shabbat-goldSoft border border-shabbat-gold/30 flex items-center justify-center text-shabbat-accent font-bold text-lg shrink-0">🕯️</div>
+        <div class="min-w-0">
+          <p class="text-sm font-bold text-shabbat-ink">שמירה כאפליקציה בטלפון (Chrome / Safari)</p>
+          <p class="text-xs text-shabbat-muted">גישה מהירה לכרטיס, לברקוד ולסורק הכניסה גם ללא חיפוש בדפדפן</p>
+        </div>
+      </div>
+      <div class="flex items-center gap-2 mr-auto sm:mr-0">
+        <button type="button" onclick="showInstallGuide()" class="px-3 py-1.5 rounded-xl bg-shabbat-accent hover:bg-shabbat-accentHover text-white text-xs font-bold transition cursor-pointer">הוראות שמירה</button>
+        <button type="button" onclick="dismissInstallBanner()" aria-label="סגור באנר" class="px-2.5 py-1.5 rounded-xl bg-shabbat-surface hover:bg-shabbat-border/50 text-shabbat-muted text-xs font-bold border border-shabbat-border transition cursor-pointer">✕</button>
+      </div>
+    </section>
+
+    <!-- Quick Action Links & Registration Status -->
+    <section class="bg-shabbat-surface border border-shabbat-border rounded-2xl p-3.5 sm:px-4 shadow-warm flex items-center justify-between gap-2.5 flex-wrap">
+      <div class="flex items-center gap-2 flex-wrap">
+        <button type="button" onclick="copyGuestLink(false)" class="px-3 py-2 rounded-xl bg-shabbat-card hover:bg-shabbat-goldSoft text-shabbat-ink border border-shabbat-border text-xs sm:text-sm font-bold transition flex items-center gap-1.5 cursor-pointer">
+          <span>🔗</span>
+          <span>העתק קישור לאורחים</span>
+        </button>
+        <button type="button" onclick="copyGuestLink(true)" class="px-3 py-2 rounded-xl bg-shabbat-surface hover:bg-shabbat-card text-shabbat-muted border border-shabbat-border text-xs sm:text-sm font-semibold transition flex items-center gap-1.5 cursor-pointer">
+          <span>✨</span>
+          <span>קישור נקי</span>
+        </button>
+      </div>
+
+      <span id="registrationStatusBadge" class="px-3 py-1.5 rounded-full text-xs font-extrabold bg-shabbat-sageSoft text-shabbat-sage border border-shabbat-sage/25">
+        פתוח להרשמה
+      </span>
+    </section>
+
+    <!-- Admin Editing Panel (Visible Only When Admin Mode is Unlocked) -->
+    <section id="adminEditorPanel" class="hidden bg-shabbat-surface border-2 border-shabbat-gold rounded-2xl p-4 sm:p-5 shadow-ticket space-y-5">
+      <div class="flex items-center justify-between gap-2 flex-wrap border-b border-shabbat-border pb-3">
+        <div>
+          <div class="inline-flex items-center gap-1.5 text-xs font-extrabold px-2.5 py-0.5 rounded-full bg-shabbat-goldSoft text-shabbat-accent mb-1">
+            <span>🛠️ עריכת פרטים למנהלים</span>
+          </div>
+          <h2 class="text-base sm:text-lg font-extrabold text-shabbat-ink">ניהול ועריכת פרטי האירוע ומוזמנים</h2>
+        </div>
+        <button type="button" onclick="lockAdminMode()" class="px-3 py-1.5 rounded-xl bg-shabbat-card hover:bg-shabbat-wineSoft text-shabbat-muted hover:text-shabbat-wine border border-shabbat-border text-xs font-bold transition cursor-pointer">
+          נעל מצב מנהל
+        </button>
+      </div>
+
+      <!-- Event Details Form -->
+      <form id="adminEventForm" onsubmit="saveAdminEventDetails(event)" class="space-y-3 bg-shabbat-card/70 border border-shabbat-border rounded-2xl p-3.5 sm:p-4">
+        <h3 class="text-sm font-extrabold text-shabbat-ink">פרטי האירוע והחדר</h3>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-shabbat-muted mb-1">שם האירוע</label>
+            <input id="adminEventTitleInput" type="text" required class="w-full px-3.5 py-2.5 rounded-xl bg-shabbat-surface border border-shabbat-border text-sm font-semibold text-shabbat-ink focus:outline-none focus:ring-2 focus:ring-shabbat-gold" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-shabbat-muted mb-1">שם החדר</label>
+            <input id="adminRoomNameInput" type="text" required class="w-full px-3.5 py-2.5 rounded-xl bg-shabbat-surface border border-shabbat-border text-sm font-semibold text-shabbat-ink focus:outline-none focus:ring-2 focus:ring-shabbat-gold" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div class="sm:col-span-2">
+            <label class="block text-xs font-bold text-shabbat-muted mb-1">תיאור / כותרת משנה</label>
+            <input id="adminSubtitleInput" type="text" required class="w-full px-3.5 py-2.5 rounded-xl bg-shabbat-surface border border-shabbat-border text-sm font-semibold text-shabbat-ink focus:outline-none focus:ring-2 focus:ring-shabbat-gold" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-shabbat-muted mb-1">מחיר כרטיס (₪)</label>
+            <input id="adminPriceInput" type="number" min="0" step="1" required class="w-full px-3.5 py-2.5 rounded-xl bg-shabbat-surface border border-shabbat-border text-sm font-bold text-shabbat-ink focus:outline-none focus:ring-2 focus:ring-shabbat-gold" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-shabbat-muted mb-1">סטטוס הרשמה</label>
+            <select id="adminRegStatusInput" class="w-full px-3.5 py-2.5 rounded-xl bg-shabbat-surface border border-shabbat-border text-sm font-bold text-shabbat-ink focus:outline-none focus:ring-2 focus:ring-shabbat-gold">
+              <option value="open">פתוח להרשמה</option>
+              <option value="closed">ההרשמה סגורה כרגע</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-shabbat-muted mb-1">הנחיות תשלום מותאמות</label>
+            <input id="adminPaymentNoteInput" type="text" placeholder="לדוגמה: נא לציין שם מלא בהעברה" class="w-full px-3.5 py-2.5 rounded-xl bg-shabbat-surface border border-shabbat-border text-sm font-semibold text-shabbat-ink focus:outline-none focus:ring-2 focus:ring-shabbat-gold" />
+          </div>
+        </div>
+
+        <div class="pt-1 flex justify-end">
+          <button type="submit" class="px-4 py-2.5 rounded-xl bg-shabbat-accent hover:bg-shabbat-accentHover text-white text-sm font-bold transition shadow-sm cursor-pointer">
+            שמור פרטי אירוע
+          </button>
+        </div>
+      </form>
+
+      <!-- Admin Guest Edit Form (Active when editing a guest or adding a guest as admin) -->
+      <div id="adminGuestEditBox" class="bg-shabbat-card/70 border border-shabbat-border rounded-2xl p-3.5 sm:p-4 space-y-3">
+        <div class="flex items-center justify-between gap-2 flex-wrap">
+          <h3 id="adminGuestFormTitle" class="text-sm font-extrabold text-shabbat-ink">עריכת רשומת מוזמן</h3>
+          <button id="cancelGuestEditBtn" type="button" onclick="cancelAdminGuestEdit()" class="hidden px-2.5 py-1 rounded-lg bg-shabbat-surface border border-shabbat-border text-xs font-bold text-shabbat-muted hover:text-shabbat-ink cursor-pointer">
+            ביטול עריכה
+          </button>
+        </div>
+
+        <p id="adminGuestEmptyHint" class="text-xs text-shabbat-muted">
+          בחר כפתור <strong>"ערוך"</strong> ליד כל מוזמן ברשימת הרוכשים למטה כדי לערוך שם, טלפון, כמות כרטיסים, אמצעי תשלום או סטטוס כניסה.
+        </p>
+
+        <form id="adminGuestForm" onsubmit="saveAdminGuestRecord(event)" class="hidden space-y-3">
+          <input type="hidden" id="editGuestIdInput" />
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-bold text-shabbat-muted mb-1">שם מלא</label>
+              <input id="editGuestNameInput" type="text" required class="w-full px-3.5 py-2.5 rounded-xl bg-shabbat-surface border border-shabbat-border text-sm font-semibold text-shabbat-ink focus:outline-none focus:ring-2 focus:ring-shabbat-gold" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-shabbat-muted mb-1">טלפון נייד</label>
+              <input id="editGuestPhoneInput" type="tel" required class="w-full px-3.5 py-2.5 rounded-xl bg-shabbat-surface border border-shabbat-border text-sm font-semibold text-shabbat-ink focus:outline-none focus:ring-2 focus:ring-shabbat-gold" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div>
+              <label class="block text-xs font-bold text-shabbat-muted mb-1">כמות כרטיסים</label>
+              <input id="editGuestQtyInput" type="number" min="1" max="50" required class="w-full px-3.5 py-2.5 rounded-xl bg-shabbat-surface border border-shabbat-border text-sm font-bold text-shabbat-ink focus:outline-none focus:ring-2 focus:ring-shabbat-gold" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-shabbat-muted mb-1">אמצעי תשלום</label>
+              <select id="editGuestPaymentInput" class="w-full px-3.5 py-2.5 rounded-xl bg-shabbat-surface border border-shabbat-border text-sm font-bold text-shabbat-ink focus:outline-none focus:ring-2 focus:ring-shabbat-gold">
+                <option value="ביט">ביט</option>
+                <option value="פייבוקס">פייבוקס</option>
+                <option value="מזומן בכניסה">מזומן בכניסה</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-shabbat-muted mb-1">סטטוס כניסה</label>
+              <select id="editGuestCheckedInInput" class="w-full px-3.5 py-2.5 rounded-xl bg-shabbat-surface border border-shabbat-border text-sm font-bold text-shabbat-ink focus:outline-none focus:ring-2 focus:ring-shabbat-gold">
+                <option value="false">ממתין לכניסה</option>
+                <option value="true">נכנס בפועל</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="pt-1 flex justify-end gap-2">
+            <button type="submit" class="px-4 py-2.5 rounded-xl bg-shabbat-sage hover:opacity-95 text-white text-sm font-bold transition shadow-sm cursor-pointer">
+              עדכן פרטי מוזמן
+            </button>
+          </div>
+        </form>
+      </div>
+    </section>
+
+    <!-- TAB 1: Ticket Booking & Official Ticket Card -->
+    <div id="tab-ticket" class="space-y-4">
+      <!-- Booking Form Card -->
+      <section id="bookingCard" class="bg-shabbat-surface border border-shabbat-border rounded-2xl p-4 sm:p-5 shadow-warm space-y-4">
+        <div class="flex items-center justify-between gap-2 border-b border-shabbat-border pb-3">
+          <div>
+            <h2 class="text-lg font-extrabold text-shabbat-ink">כרטיס כניסה לטועמיה</h2>
+            <p id="bookingSubtitleHint" class="text-xs sm:text-sm text-shabbat-muted">מלא פרטים, בחר כמות ואמצעי תשלום להנפקת כרטיס עם ברקוד</p>
+          </div>
+          <span id="unitPricePill" class="px-3 py-1 rounded-xl bg-shabbat-goldSoft text-shabbat-accent font-extrabold text-sm border border-shabbat-gold/30 shrink-0">15 ₪</span>
+        </div>
+
+        <div id="closedRegistrationNotice" class="hidden p-3.5 rounded-xl bg-shabbat-wineSoft border border-shabbat-wine/25 text-shabbat-wine text-sm font-bold">
+          ההרשמה לאירוע סגורה כרגע. מנהל החדר יכול לפתוח אותה מחדש במצב מנהל.
+        </div>
+
+        <form id="ticketBookingForm" onsubmit="handleBookingSubmit(event)" class="space-y-4">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            <div>
+              <label for="guestName" class="block text-xs sm:text-sm font-bold text-shabbat-ink mb-1.5">שם מלא</label>
+              <input id="guestName" type="text" required placeholder="לדוגמה: ישראל ישראלי" class="w-full px-3.5 py-2.5 rounded-xl bg-shabbat-card border border-shabbat-border text-sm font-medium text-shabbat-ink placeholder:text-shabbat-muted/70 focus:outline-none focus:ring-2 focus:ring-shabbat-accent" />
+            </div>
+            <div>
+              <label for="guestPhone" class="block text-xs sm:text-sm font-bold text-shabbat-ink mb-1.5">טלפון נייד</label>
+              <input id="guestPhone" type="tel" required placeholder="050-0000000" class="w-full px-3.5 py-2.5 rounded-xl bg-shabbat-card border border-shabbat-border text-sm font-medium text-shabbat-ink placeholder:text-shabbat-muted/70 focus:outline-none focus:ring-2 focus:ring-shabbat-accent" />
+            </div>
+          </div>
+
+          <!-- Quantity Selector & Total -->
+          <div class="bg-shabbat-card border border-shabbat-border rounded-2xl p-3.5 flex items-center justify-between gap-3 flex-wrap">
+            <div>
+              <span class="block text-xs font-bold text-shabbat-muted mb-1">כמות כרטיסים</span>
+              <div class="inline-flex items-center gap-2 bg-shabbat-surface border border-shabbat-border rounded-xl p-1">
+                <button type="button" onclick="changeQuantity(-1)" aria-label="הפחת כרטיס" class="w-9 h-9 rounded-lg bg-shabbat-card hover:bg-shabbat-goldSoft text-shabbat-ink font-extrabold text-lg flex items-center justify-center transition cursor-pointer">−</button>
+                <span id="ticketQtyDisplay" class="w-8 text-center font-extrabold text-base text-shabbat-ink">1</span>
+                <button type="button" onclick="changeQuantity(1)" aria-label="הוסף כרטיס" class="w-9 h-9 rounded-lg bg-shabbat-card hover:bg-shabbat-goldSoft text-shabbat-ink font-extrabold text-lg flex items-center justify-center transition cursor-pointer">+</button>
+              </div>
+            </div>
+
+            <div class="text-left sm:text-right">
+              <span class="block text-xs font-bold text-shabbat-muted">סה״כ לתשלום</span>
+              <span id="totalPriceDisplay" class="text-2xl font-extrabold text-shabbat-accent">15 ₪</span>
+            </div>
+          </div>
+
+          <!-- Payment Methods -->
+          <div>
+            <span class="block text-xs sm:text-sm font-bold text-shabbat-ink mb-2">בחירת אמצעי תשלום</span>
+            <div class="grid grid-cols-3 gap-2.5">
+              <button type="button" data-method="ביט" onclick="selectPaymentMethod('ביט')" class="payment-method-btn py-3 px-2 rounded-xl border-2 text-xs sm:text-sm font-extrabold transition flex flex-col items-center justify-center gap-1 cursor-pointer bg-shabbat-goldSoft border-shabbat-accent text-shabbat-ink">
+                <span>ביט</span>
+                <span class="text-[11px] font-semibold text-shabbat-muted">bit</span>
+              </button>
+              <button type="button" data-method="פייבוקס" onclick="selectPaymentMethod('פייבוקס')" class="payment-method-btn py-3 px-2 rounded-xl border text-xs sm:text-sm font-extrabold transition flex flex-col items-center justify-center gap-1 cursor-pointer bg-shabbat-card border-shabbat-border text-shabbat-ink hover:bg-shabbat-goldSoft/60">
+                <span>פייבוקס</span>
+                <span class="text-[11px] font-semibold text-shabbat-muted">PayBox</span>
+              </button>
+              <button type="button" data-method="מזומן בכניסה" onclick="selectPaymentMethod('מזומן בכניסה')" class="payment-method-btn py-3 px-2 rounded-xl border text-xs sm:text-sm font-extrabold transition flex flex-col items-center justify-center gap-1 cursor-pointer bg-shabbat-card border-shabbat-border text-shabbat-ink hover:bg-shabbat-goldSoft/60">
+                <span>מזומן בכניסה</span>
+                <span class="text-[11px] font-semibold text-shabbat-muted">תשלום במקום</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Bit / PayBox Transfer Step -->
+          <div id="transferStepBox" class="bg-shabbat-card border border-shabbat-border rounded-2xl p-3.5 sm:p-4 space-y-3">
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+              <div>
+                <p id="transferStepTitle" class="text-xs sm:text-sm font-extrabold text-shabbat-ink">העברת תשלום בביט</p>
+                <p id="transferRecipientLabel" class="text-xs text-shabbat-muted">מוטב: טועמיה • סכום: <strong id="transferAmountText">15 ₪</strong></p>
+              </div>
+              <div class="flex items-center gap-2 bg-shabbat-surface px-3 py-1.5 rounded-xl border border-shabbat-border">
+                <span id="paymentPhoneDisplay" class="font-extrabold text-sm tracking-wide text-shabbat-ink">050-0000000</span>
+                <button type="button" onclick="copyPaymentPhone()" class="text-xs font-bold text-shabbat-accent hover:underline cursor-pointer">העתק מספר</button>
+              </div>
+            </div>
+
+            <p id="customPaymentNoteDisplay" class="hidden text-xs font-semibold text-shabbat-accent bg-shabbat-goldSoft/70 px-3 py-2 rounded-xl border border-shabbat-gold/25"></p>
+
+            <div class="flex items-center gap-2.5 flex-wrap">
+              <button id="openPaymentAppBtn" type="button" onclick="openPaymentApp()" class="px-3.5 py-2.5 rounded-xl bg-shabbat-surface hover:bg-shabbat-goldSoft text-shabbat-ink border border-shabbat-border text-xs sm:text-sm font-bold transition cursor-pointer">
+                פתח אפליקציית ביט
+              </button>
+              <button type="submit" class="flex-1 min-w-[200px] px-4 py-2.5 rounded-xl bg-shabbat-accent hover:bg-shabbat-accentHover text-white text-sm font-extrabold transition shadow-sm cursor-pointer">
+                ביצעתי העברה, הנפק כרטיס
+              </button>
+            </div>
+          </div>
+
+          <!-- Direct Cash Issue Button (shown when מזומן בכניסה is selected) -->
+          <div id="cashIssueBox" class="hidden pt-1">
+            <button type="submit" class="w-full py-3 px-4 rounded-xl bg-shabbat-accent hover:bg-shabbat-accentHover text-white text-sm sm:text-base font-extrabold transition shadow-sm cursor-pointer">
+              הנפק כרטיס כניסה (תשלום במזומן בכניסה)
+            </button>
+          </div>
+        </form>
+      </section>
+
+      <!-- Official Issued Ticket Card -->
+      <section id="officialTicketSection" class="bg-shabbat-surface border-2 border-shabbat-border rounded-3xl overflow-hidden shadow-ticket">
+        <div class="bg-gradient-to-l from-shabbat-accent to-[#6D350E] text-white px-5 py-4 flex items-center justify-between gap-3">
+          <div>
+            <span class="inline-block text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-white/15 mb-1">כרטיס כניסה רשמי</span>
+            <h3 id="ticketCardEventTitle" class="text-lg font-extrabold">טועמיה</h3>
+            <p id="ticketCardRoomSub" class="text-xs text-white/85">חדר: main</p>
+          </div>
+          <div class="text-left">
+            <span class="block text-[11px] text-white/75">קוד כרטיס</span>
+            <span id="ticketCodeDisplay" class="font-mono text-base sm:text-lg font-extrabold tracking-wider bg-black/20 px-3 py-1 rounded-xl inline-block">TOM-1042</span>
+          </div>
+        </div>
+
+        <div class="p-5 space-y-4">
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 bg-shabbat-card border border-shabbat-border rounded-2xl p-3.5">
+            <div>
+              <span class="block text-[11px] font-bold text-shabbat-muted">שם האורח</span>
+              <span id="ticketGuestName" class="text-sm font-extrabold text-shabbat-ink break-words">ישראל ישראלי</span>
+            </div>
+            <div>
+              <span class="block text-[11px] font-bold text-shabbat-muted">מספר כניסות</span>
+              <span id="ticketEntriesCount" class="text-sm font-extrabold text-shabbat-ink">1 כרטיס</span>
+            </div>
+            <div>
+              <span class="block text-[11px] font-bold text-shabbat-muted">טלפון</span>
+              <span id="ticketGuestPhone" class="text-sm font-bold text-shabbat-ink">050-0000000</span>
+            </div>
+            <div>
+              <span class="block text-[11px] font-bold text-shabbat-muted">אמצעי תשלום</span>
+              <span id="ticketPaymentMethod" class="text-sm font-extrabold text-shabbat-accent">ביט</span>
+            </div>
+          </div>
+
+          <!-- QR & Barcode Canvas Area -->
+          <div class="dashed-divider pt-4 flex flex-col items-center justify-center gap-2">
+            <canvas id="ticketBarcodeCanvas" class="w-full max-w-md h-36 rounded-2xl bg-white border border-shabbat-border shadow-inner"></canvas>
+            <div class="flex items-center gap-2 text-xs text-shabbat-muted font-semibold">
+              <span id="ticketCheckinBadge" class="px-2.5 py-0.5 rounded-full bg-shabbat-goldSoft text-shabbat-accent font-bold">ממתין לסריקה בכניסה</span>
+              <span id="ticketAmountSummary">• 15 ₪</span>
+            </div>
+          </div>
+
+          <!-- Ticket Actions -->
+          <div class="flex items-center justify-between gap-2.5 flex-wrap pt-1">
+            <div class="flex items-center gap-2 flex-wrap">
+              <button type="button" onclick="downloadTicketImage()" class="px-3.5 py-2 rounded-xl bg-shabbat-card hover:bg-shabbat-goldSoft text-shabbat-ink border border-shabbat-border text-xs sm:text-sm font-bold transition cursor-pointer">
+                שמור תמונה
+              </button>
+              <button type="button" onclick="copyTicketCode()" class="px-3.5 py-2 rounded-xl bg-shabbat-card hover:bg-shabbat-goldSoft text-shabbat-ink border border-shabbat-border text-xs sm:text-sm font-bold transition cursor-pointer">
+                העתק קוד
+              </button>
+            </div>
+
+            <button type="button" onclick="startNewBooking()" class="px-3.5 py-2 rounded-xl bg-shabbat-accent hover:bg-shabbat-accentHover text-white text-xs sm:text-sm font-bold transition cursor-pointer">
+              + הזמנת כרטיס נוסף
+            </button>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- TAB 2: Entrance Scanner Section -->
+    <section id="tab-scanner" class="bg-shabbat-surface border border-shabbat-border rounded-2xl p-4 sm:p-5 shadow-warm space-y-4">
+      <div class="flex items-center justify-between gap-2 flex-wrap border-b border-shabbat-border pb-3">
+        <div>
+          <h2 class="text-lg font-extrabold text-shabbat-ink">סורק כניסה לאירוע</h2>
+          <p class="text-xs sm:text-sm text-shabbat-muted">סריקת מצלמה או בדיקה ואישור ידני לפי קוד כרטיס</p>
+        </div>
+        <button id="cameraToggleBtn" type="button" onclick="toggleCameraScanner()" class="px-3.5 py-2 rounded-xl bg-shabbat-card hover:bg-shabbat-goldSoft text-shabbat-ink border border-shabbat-border text-xs sm:text-sm font-bold transition flex items-center gap-1.5 cursor-pointer">
+          <span>📷</span>
+          <span id="cameraToggleLabel">הפעל מצלמה</span>
+        </button>
+      </div>
+
+      <!-- Camera Preview Box -->
+      <div id="cameraPreviewBox" class="hidden rounded-2xl overflow-hidden bg-black/95 border border-shabbat-border relative p-4 text-center text-white space-y-2">
+        <video id="scannerVideo" playsinline autoplay muted class="w-full max-h-64 object-cover rounded-xl mx-auto hidden"></video>
+        <div id="cameraFallbackMsg" class="py-8 px-4 space-y-1.5">
+          <p class="text-sm font-bold text-shabbat-goldSoft">מצלמת הדפדפן מוכנה לסריקה</p>
+          <p class="text-xs text-white/75">במידה והמצלמה אינה זמינה במכשיר זה, ניתן להזין או לבחור קוד כרטיס ידנית למטה</p>
+        </div>
+      </div>
+
+      <!-- Manual Code Verification -->
+      <div class="space-y-2.5">
+        <label for="manualCodeInput" class="block text-xs sm:text-sm font-extrabold text-shabbat-ink">בדיקה / אישור ידני לפי קוד</label>
+        <div class="flex items-stretch sm:items-center gap-2 flex-col sm:flex-row">
+          <input id="manualCodeInput" type="text" placeholder="הזן קוד כרטיס (למשל TOM-1042)" class="flex-1 px-3.5 py-2.5 rounded-xl bg-shabbat-card border border-shabbat-border text-sm font-mono font-bold uppercase text-shabbat-ink focus:outline-none focus:ring-2 focus:ring-shabbat-accent" />
+          <button type="button" onclick="verifyManualCode()" class="px-5 py-2.5 rounded-xl bg-shabbat-sage hover:opacity-95 text-white text-sm font-extrabold transition shadow-sm cursor-pointer shrink-0">
+            אמת כרטיס
+          </button>
+        </div>
+      </div>
+
+      <!-- Scan Verification Result Box -->
+      <div id="scanResultBox" class="hidden p-3.5 rounded-2xl border text-sm font-bold"></div>
+    </section>
+
+    <!-- Stats Strip (Always visible across tabs) -->
+    <section class="grid grid-cols-3 gap-2.5 sm:gap-3">
+      <div class="bg-shabbat-surface border border-shabbat-border rounded-2xl p-3 sm:p-4 shadow-warm text-center">
+        <span class="block text-xs font-bold text-shabbat-muted mb-1">כרטיסים</span>
+        <span id="statTotalTickets" class="text-xl sm:text-2xl font-extrabold text-shabbat-ink">0</span>
+      </div>
+      <div class="bg-shabbat-surface border border-shabbat-border rounded-2xl p-3 sm:p-4 shadow-warm text-center">
+        <span class="block text-xs font-bold text-shabbat-muted mb-1">נכנסו בפועל</span>
+        <span id="statCheckedIn" class="text-xl sm:text-2xl font-extrabold text-shabbat-sage">0</span>
+      </div>
+      <div class="bg-shabbat-surface border border-shabbat-border rounded-2xl p-3 sm:p-4 shadow-warm text-center">
+        <span class="block text-xs font-bold text-shabbat-muted mb-1">הכנסות</span>
+        <span id="statRevenue" class="text-xl sm:text-2xl font-extrabold text-shabbat-accent">0 ₪</span>
+      </div>
+    </section>
+
+    <!-- TAB 3: Guest List & Links Section -->
+    <section id="tab-guests" class="bg-shabbat-surface border border-shabbat-border rounded-2xl p-4 sm:p-5 shadow-warm space-y-4">
+      <div class="flex items-center justify-between gap-2 flex-wrap border-b border-shabbat-border pb-3">
+        <div>
+          <h2 class="text-lg font-extrabold text-shabbat-ink">רשימת רוכשים וקישורים</h2>
+          <p class="text-xs sm:text-sm text-shabbat-muted">ניהול אורחים, אישור כניסה, קישורי חדר והגדרות</p>
+        </div>
+      </div>
+
+      <!-- Utility Action Buttons -->
+      <div class="flex items-center gap-2 flex-wrap">
+        <button type="button" onclick="copyGuestLink(false)" class="px-3 py-2 rounded-xl bg-shabbat-card hover:bg-shabbat-goldSoft text-shabbat-ink border border-shabbat-border text-xs font-bold transition cursor-pointer">
+          קישור לאורחים
+        </button>
+        <button type="button" onclick="copyAdminLink()" class="px-3 py-2 rounded-xl bg-shabbat-card hover:bg-shabbat-goldSoft text-shabbat-ink border border-shabbat-border text-xs font-bold transition cursor-pointer">
+          קישור למנהלים
+        </button>
+        <button type="button" onclick="openPaymentModal()" class="px-3 py-2 rounded-xl bg-shabbat-card hover:bg-shabbat-goldSoft text-shabbat-ink border border-shabbat-border text-xs font-bold transition cursor-pointer">
+          הגדרות תשלום
+        </button>
+        <button type="button" onclick="openResetModal()" class="px-3 py-2 rounded-xl bg-shabbat-wineSoft hover:bg-shabbat-wine text-shabbat-wine hover:text-white border border-shabbat-wine/25 text-xs font-bold transition mr-auto cursor-pointer">
+          איפוס נתונים
+        </button>
+      </div>
+
+      <!-- Filter Tabs -->
+      <div class="flex items-center gap-2 bg-shabbat-card p-1.5 rounded-2xl border border-shabbat-border">
+        <button type="button" data-filter="all" onclick="setGuestFilter('all')" class="guest-filter-btn flex-1 py-2 px-3 rounded-xl text-xs sm:text-sm font-extrabold transition cursor-pointer bg-shabbat-surface text-shabbat-ink shadow-sm">
+          הכל
+        </button>
+        <button type="button" data-filter="pending" onclick="setGuestFilter('pending')" class="guest-filter-btn flex-1 py-2 px-3 rounded-xl text-xs sm:text-sm font-bold transition cursor-pointer text-shabbat-muted hover:text-shabbat-ink">
+          ממתינים לכניסה
+        </button>
+        <button type="button" data-filter="checkedIn" onclick="setGuestFilter('checkedIn')" class="guest-filter-btn flex-1 py-2 px-3 rounded-xl text-xs sm:text-sm font-bold transition cursor-pointer text-shabbat-muted hover:text-shabbat-ink">
+          נכנסו
+        </button>
+      </div>
+
+      <!-- Guests List Container -->
+      <div id="guestsListContainer" class="space-y-2.5"></div>
+    </section>
+
+  </main>
+
+  <!-- Bottom Navigation Bar -->
+  <nav class="fixed bottom-0 inset-x-0 z-30 bg-shabbat-surface/95 backdrop-blur border-t border-shabbat-border">
+    <div class="max-w-3xl mx-auto px-2 py-1.5 grid grid-cols-3 gap-1.5">
+      <button type="button" data-nav="ticket" onclick="switchTab('ticket')" class="bottom-nav-btn py-2 px-2 rounded-xl flex flex-col items-center justify-center gap-0.5 text-xs font-extrabold transition cursor-pointer bg-shabbat-goldSoft text-shabbat-accent">
+        <span>🎟️</span>
+        <span>כרטיס וברקוד</span>
+      </button>
+      <button type="button" data-nav="scanner" onclick="switchTab('scanner')" class="bottom-nav-btn py-2 px-2 rounded-xl flex flex-col items-center justify-center gap-0.5 text-xs font-bold transition cursor-pointer text-shabbat-muted hover:text-shabbat-ink">
+        <span>📷</span>
+        <span>סורק כניסה</span>
+      </button>
+      <button type="button" data-nav="guests" onclick="switchTab('guests')" class="bottom-nav-btn py-2 px-2 rounded-xl flex flex-col items-center justify-center gap-0.5 text-xs font-bold transition cursor-pointer text-shabbat-muted hover:text-shabbat-ink">
+        <span>📋</span>
+        <span>ניהול מוזמנים</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- Payment Settings Modal ("הגדרות קבלת תשלום") -->
+  <div id="paymentModal" class="fixed inset-0 z-50 hidden bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-shabbat-surface border border-shabbat-border rounded-3xl max-w-md w-full p-5 shadow-ticket space-y-4">
+      <div class="flex items-center justify-between border-b border-shabbat-border pb-3">
+        <h3 class="text-lg font-extrabold text-shabbat-ink">הגדרות קבלת תשלום</h3>
+        <button type="button" onclick="closePaymentModal()" class="px-2.5 py-1 rounded-lg bg-shabbat-card text-shabbat-muted font-bold cursor-pointer">✕</button>
+      </div>
+      <form onsubmit="savePaymentSettings(event)" class="space-y-3">
+        <div>
+          <label class="block text-xs font-bold text-shabbat-muted mb-1">שם המוטב</label>
+          <input id="modalRecipientInput" type="text" required class="w-full px-3.5 py-2.5 rounded-xl bg-shabbat-card border border-shabbat-border text-sm font-bold text-shabbat-ink" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-shabbat-muted mb-1">מספר טלפון לביט / פייבוקס</label>
+          <input id="modalPaymentPhoneInput" type="tel" required class="w-full px-3.5 py-2.5 rounded-xl bg-shabbat-card border border-shabbat-border text-sm font-bold text-shabbat-ink" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-shabbat-muted mb-1">מחיר כרטיס ברירת מחדל (₪)</label>
+          <input id="modalTicketPriceInput" type="number" min="0" step="1" required class="w-full px-3.5 py-2.5 rounded-xl bg-shabbat-card border border-shabbat-border text-sm font-bold text-shabbat-ink" />
+        </div>
+        <div class="flex items-center justify-end gap-2 pt-2">
+          <button type="button" onclick="closePaymentModal()" class="px-4 py-2 rounded-xl bg-shabbat-card text-shabbat-muted text-sm font-bold border border-shabbat-border cursor-pointer">ביטול</button>
+          <button type="submit" class="px-4 py-2 rounded-xl bg-shabbat-accent text-white text-sm font-bold cursor-pointer">שמור הגדרות</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Reset Confirmation Modal ("איפוס נתוני החדר?") -->
+  <div id="resetModal" class="fixed inset-0 z-50 hidden bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-shabbat-surface border border-shabbat-border rounded-3xl max-w-md w-full p-5 shadow-ticket space-y-4">
+      <div class="flex items-center justify-between border-b border-shabbat-border pb-3">
+        <h3 class="text-lg font-extrabold text-shabbat-wine">איפוס נתוני החדר?</h3>
+        <button type="button" onclick="closeResetModal()" class="px-2.5 py-1 rounded-lg bg-shabbat-card text-shabbat-muted font-bold cursor-pointer">✕</button>
+      </div>
+      <p class="text-sm text-shabbat-muted leading-relaxed">
+        פעולה זו תאפס את רשימת הרוכשים, הכרטיסים וההכנסות של החדר ותחזיר את הגדרות ברירת המחדל. לא ניתן לבטל פעולה זו לאחר הביצוע.
+      </p>
+      <div class="flex items-center justify-end gap-2 pt-2">
+        <button type="button" onclick="closeResetModal()" class="px-4 py-2 rounded-xl bg-shabbat-card text-shabbat-ink text-sm font-bold border border-shabbat-border cursor-pointer">ביטול</button>
+        <button type="button" onclick="confirmResetRoomData()" class="px-4 py-2 rounded-xl bg-shabbat-wine text-white text-sm font-extrabold cursor-pointer">אפס נתונים</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Admin PIN Modal -->
+  <div id="adminPinModal" class="fixed inset-0 z-50 hidden bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-shabbat-surface border border-shabbat-border rounded-3xl max-w-sm w-full p-5 shadow-ticket space-y-4">
+      <div class="flex items-center justify-between border-b border-shabbat-border pb-3">
+        <h3 class="text-base font-extrabold text-shabbat-ink">כניסה למצב מנהלים</h3>
+        <button type="button" onclick="closeAdminPinModal()" class="px-2.5 py-1 rounded-lg bg-shabbat-card text-shabbat-muted font-bold cursor-pointer">✕</button>
+      </div>
+      <form onsubmit="verifyAdminPin(event)" class="space-y-3">
+        <div>
+          <label for="adminPinInput" class="block text-xs font-bold text-shabbat-muted mb-1">קוד PIN למנהלים (ברירת מחדל: 1234)</label>
+          <input id="adminPinInput" type="password" inputmode="numeric" required placeholder="1234" class="w-full px-3.5 py-2.5 rounded-xl bg-shabbat-card border border-shabbat-border text-center text-lg font-mono font-extrabold tracking-widest text-shabbat-ink focus:outline-none focus:ring-2 focus:ring-shabbat-gold" />
+        </div>
+        <div class="flex items-center justify-between gap-2 pt-1">
+          <button type="button" onclick="quickFillAndUnlockAdmin()" class="px-3 py-2 rounded-xl bg-shabbat-goldSoft text-shabbat-accent text-xs font-extrabold border border-shabbat-gold/30 cursor-pointer">
+            כניסה מהירה (1234)
+          </button>
+          <button type="submit" class="px-4 py-2 rounded-xl bg-shabbat-accent text-white text-sm font-bold cursor-pointer">אישור</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = 'toamia_room_state_v1';
+    const ADMIN_PIN = '1234';
+
+    const DEFAULT_STATE = {
+      roomName: 'main',
+      eventTitle: 'טועמיה',
+      subtitle: 'התוועדות שירים, ניגונים וחמין',
+      ticketPrice: 15,
+      registrationOpen: true,
+      recipientName: 'טועמיה',
+      paymentPhone: '050-0000000',
+      customPaymentNote: '',
+      installBannerDismissed: false,
+      isAdminUnlocked: false,
+      activeTab: 'ticket',
+      guestFilter: 'all',
+      draft: {
+        name: '',
+        phone: '',
+        qty: 1,
+        paymentMethod: 'ביט'
+      },
+      activeTicket: {
+        code: 'TOM-1042',
+        name: 'ישראל ישראלי',
+        phone: '050-0000000',
+        qty: 1,
+        paymentMethod: 'ביט',
+        total: 15,
+        checkedIn: false
+      },
+      guests: [
+        {
+          id: 'g-1041',
+          code: 'TOM-1041',
+          name: 'דוד כהן',
+          phone: '052-3344556',
+          qty: 2,
+          paymentMethod: 'ביט',
+          total: 30,
+          checkedIn: true,
+          createdAt: 'היום, 16:10'
+        },
+        {
+          id: 'g-1042',
+          code: 'TOM-1042',
+          name: 'ישראל ישראלי',
+          phone: '050-0000000',
+          qty: 1,
+          paymentMethod: 'ביט',
+          total: 15,
+          checkedIn: false,
+          createdAt: 'היום, 16:45'
+        },
+        {
+          id: 'g-1043',
+          code: 'TOM-1043',
+          name: 'יוסף לוי',
+          phone: '054-7788990',
+          qty: 3,
+          paymentMethod: 'מזומן בכניסה',
+          total: 45,
+          checkedIn: false,
+          createdAt: 'היום, 17:05'
+        }
+      ]
+    };
+
+    let state = loadState();
+    let cameraStream = null;
+    let toastTimer = null;
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return structuredClone(DEFAULT_STATE);
+        const parsed = JSON.parse(raw);
+        return {
+          ...structuredClone(DEFAULT_STATE),
+          ...parsed,
+          draft: { ...structuredClone(DEFAULT_STATE.draft), ...(parsed.draft || {}) },
+          activeTicket: parsed.activeTicket !== undefined ? parsed.activeTicket : structuredClone(DEFAULT_STATE.activeTicket),
+          guests: Array.isArray(parsed.guests) ? parsed.guests : structuredClone(DEFAULT_STATE.guests)
+        };
+      } catch (err) {
+        console.error('Failed to load state:', err);
+        return structuredClone(DEFAULT_STATE);
+      }
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (err) {
+        console.error('Failed to save state:', err);
+      }
+    }
+
+    function showToast(message) {
+      const banner = document.getElementById('toastBanner');
+      const text = document.getElementById('toastText');
+      text.textContent = message;
+      banner.classList.remove('hidden');
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        banner.classList.add('hidden');
+      }, 3200);
+    }
+
+    function hideToast() {
+      document.getElementById('toastBanner').classList.add('hidden');
+    }
+
+    function copyToClipboard(text, successMsg) {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(() => showToast(successMsg)).catch(() => fallbackCopy(text, successMsg));
+      } else {
+        fallbackCopy(text, successMsg);
+      }
+    }
+
+    function fallbackCopy(text, successMsg) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        showToast(successMsg);
+      } catch (err) {
+        showToast('לא ניתן להעתיק אוטומטית: ' + text);
+      }
+      document.body.removeChild(ta);
+    }
+
+    // Admin Mode & PIN Logic
+    function handleAdminButtonClick() {
+      if (state.isAdminUnlocked) {
+        lockAdminMode();
+      } else {
+        openAdminPinModal();
+      }
+    }
+
+    function openAdminPinModal() {
+      document.getElementById('adminPinInput').value = '';
+      document.getElementById('adminPinModal').classList.remove('hidden');
+      setTimeout(() => document.getElementById('adminPinInput').focus(), 50);
+    }
+
+    function closeAdminPinModal() {
+      document.getElementById('adminPinModal').classList.add('hidden');
+    }
+
+    function verifyAdminPin(event) {
+      event.preventDefault();
+      const pin = document.getElementById('adminPinInput').value.trim();
+      if (pin === ADMIN_PIN) {
+        unlockAdminMode();
+      } else {
+        showToast('קוד PIN שגוי. נסה 1234');
+      }
+    }
+
+    function quickFillAndUnlockAdmin() {
+      document.getElementById('adminPinInput').value = ADMIN_PIN;
+      unlockAdminMode();
+    }
+
+    function unlockAdminMode() {
+      state.isAdminUnlocked = true;
+      closeAdminPinModal();
+      populateAdminEventForm();
+      saveState();
+      renderAll();
+      showToast('מצב מנהל פעיל — ניתן לערוך פרטי אירוע ומוזמנים');
+    }
+
+    function lockAdminMode() {
+      state.isAdminUnlocked = false;
+      cancelAdminGuestEdit();
+      saveState();
+      renderAll();
+      showToast('מצב מנהל ננעל');
+    }
+
+    function populateAdminEventForm() {
+      document.getElementById('adminEventTitleInput').value = state.eventTitle;
+      document.getElementById('adminRoomNameInput').value = state.roomName;
+      document.getElementById('adminSubtitleInput').value = state.subtitle;
+      document.getElementById('adminPriceInput').value = state.ticketPrice;
+      document.getElementById('adminRegStatusInput').value = state.registrationOpen ? 'open' : 'closed';
+      document.getElementById('adminPaymentNoteInput').value = state.customPaymentNote || '';
+    }
+
+    function saveAdminEventDetails(event) {
+      event.preventDefault();
+      if (!state.isAdminUnlocked) {
+        showToast('יש לפתוח מצב מנהל תחילה');
+        return;
+      }
+
+      const newTitle = document.getElementById('adminEventTitleInput').value.trim();
+      const newRoom = document.getElementById('adminRoomNameInput').value.trim();
+      const newSubtitle = document.getElementById('adminSubtitleInput').value.trim();
+      const newPrice = Math.max(0, parseInt(document.getElementById('adminPriceInput').value, 10) || 0);
+      const regStatus = document.getElementById('adminRegStatusInput').value === 'open';
+      const customNote = document.getElementById('adminPaymentNoteInput').value.trim();
+
+      state.eventTitle = newTitle || DEFAULT_STATE.eventTitle;
+      state.roomName = newRoom || DEFAULT_STATE.roomName;
+      state.subtitle = newSubtitle || DEFAULT_STATE.subtitle;
+      state.ticketPrice = newPrice;
+      state.registrationOpen = regStatus;
+      state.customPaymentNote = customNote;
+
+      // Recalculate totals for guests using updated ticketPrice
+      state.guests = state.guests.map(g => ({
+        ...g,
+        total: (parseInt(g.qty, 10) || 1) * state.ticketPrice
+      }));
+
+      if (state.activeTicket) {
+        state.activeTicket.total = (parseInt(state.activeTicket.qty, 10) || 1) * state.ticketPrice;
+      }
+
+      saveState();
+      renderAll();
+      showToast('פרטי האירוע עודכנו ונשמרו בהצלחה');
+    }
+
+    function startEditGuest(guestId) {
+      if (!state.isAdminUnlocked) {
+        openAdminPinModal();
+        showToast('הזן קוד מנהל לעריכת מוזמן');
+        return;
+      }
+      const guest = state.guests.find(g => g.id === guestId);
+      if (!guest) return;
+
+      document.getElementById('editGuestIdInput').value = guest.id;
+      document.getElementById('editGuestNameInput').value = guest.name;
+      document.getElementById('editGuestPhoneInput').value = guest.phone;
+      document.getElementById('editGuestQtyInput').value = guest.qty;
+      document.getElementById('editGuestPaymentInput').value = guest.paymentMethod;
+      document.getElementById('editGuestCheckedInInput').value = String(Boolean(guest.checkedIn));
+
+      document.getElementById('adminGuestFormTitle').textContent = `עריכת מוזמן: ${guest.name} (${guest.code})`;
+      document.getElementById('adminGuestEmptyHint').classList.add('hidden');
+      document.getElementById('adminGuestForm').classList.remove('hidden');
+      document.getElementById('cancelGuestEditBtn').classList.remove('hidden');
+
+      document.getElementById('adminEditorPanel').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    function cancelAdminGuestEdit() {
+      document.getElementById('editGuestIdInput').value = '';
+      document.getElementById('adminGuestForm').reset();
+      document.getElementById('adminGuestForm').classList.add('hidden');
+      document.getElementById('cancelGuestEditBtn').classList.add('hidden');
+      document.getElementById('adminGuestEmptyHint').classList.remove('hidden');
+      document.getElementById('adminGuestFormTitle').textContent = 'עריכת רשומת מוזמן';
+    }
+
+    function saveAdminGuestRecord(event) {
+      event.preventDefault();
+      if (!state.isAdminUnlocked) return;
+
+      const guestId = document.getElementById('editGuestIdInput').value;
+      const idx = state.guests.findIndex(g => g.id === guestId);
+      if (idx === -1) return;
+
+      const name = document.getElementById('editGuestNameInput').value.trim();
+      const phone = document.getElementById('editGuestPhoneInput').value.trim();
+      const qty = Math.max(1, parseInt(document.getElementById('editGuestQtyInput').value, 10) || 1);
+      const paymentMethod = document.getElementById('editGuestPaymentInput').value;
+      const checkedIn = document.getElementById('editGuestCheckedInInput').value === 'true';
+      const total = qty * state.ticketPrice;
+
+      const updatedGuest = {
+        ...state.guests[idx],
+        name,
+        phone,
+        qty,
+        paymentMethod,
+        checkedIn,
+        total
+      };
+
+      state.guests[idx] = updatedGuest;
+
+      if (state.activeTicket && state.activeTicket.code === updatedGuest.code) {
+        state.activeTicket = {
+          ...state.activeTicket,
+          name: updatedGuest.name,
+          phone: updatedGuest.phone,
+          qty: updatedGuest.qty,
+          paymentMethod: updatedGuest.paymentMethod,
+          checkedIn: updatedGuest.checkedIn,
+          total: updatedGuest.total
+        };
+      }
+
+      saveState();
+      cancelAdminGuestEdit();
+      renderAll();
+      showToast(`פרטי ${updatedGuest.name} עודכנו`);
+    }
+
+    // Install Banner & Links
+    function dismissInstallBanner() {
+      state.installBannerDismissed = true;
+      saveState();
+      renderInstallBanner();
+    }
+
+    function showInstallGuide() {
+      showToast('ב-Chrome: תפריט ⋮ ← "הוסף למסך הבית" | ב-Safari: שיתוף ↑ ← "הוסף אל מסך הבית"');
+    }
+
+    function copyGuestLink(cleanMode) {
+      const baseUrl = window.location.href.split('#')[0].split('?')[0];
+      const url = cleanMode
+        ? `${baseUrl}?room=${encodeURIComponent(state.roomName)}`
+        : `${baseUrl}?room=${encodeURIComponent(state.roomName)}&view=guest`;
+      copyToClipboard(url, cleanMode ? 'קישור נקי לאורחים הועתק' : 'קישור לאורחים הועתק');
+    }
+
+    function copyAdminLink() {
+      const baseUrl = window.location.href.split('#')[0].split('?')[0];
+      const url = `${baseUrl}?room=${encodeURIComponent(state.roomName)}&admin=1`;
+      copyToClipboard(url, 'קישור למנהלים הועתק');
+    }
+
+    // Booking Logic
+    function changeQuantity(delta) {
+      const current = parseInt(document.getElementById('ticketQtyDisplay').textContent, 10) || 1;
+      const next = Math.min(20, Math.max(1, current + delta));
+      state.draft.qty = next;
+      saveState();
+      renderBookingTotals();
+    }
+
+    function selectPaymentMethod(method) {
+      state.draft.paymentMethod = method;
+      saveState();
+      renderPaymentMethodUI();
+    }
+
+    function copyPaymentPhone() {
+      copyToClipboard(state.paymentPhone, `מספר התשלום (${state.paymentPhone}) הועתק`);
+    }
+
+    function openPaymentApp() {
+      const method = state.draft.paymentMethod;
+      showToast(method === 'פייבוקס' ? 'פותח את אפליקציית פייבוקס...' : 'פותח את אפליקציית ביט...');
+    }
+
+    function generateTicketCode() {
+      const existingCodes = new Set(state.guests.map(g => g.code));
+      let code = '';
+      do {
+        const num = Math.floor(1050 + Math.random() * 8900);
+        code = `TOM-${num}`;
+      } while (existingCodes.has(code));
+      return code;
+    }
+
+    function handleBookingSubmit(event) {
+      event.preventDefault();
+      if (!state.registrationOpen && !state.isAdminUnlocked) {
+        showToast('ההרשמה סגורה כרגע');
+        return;
+      }
+
+      const name = document.getElementById('guestName').value.trim();
+      const phone = document.getElementById('guestPhone').value.trim();
+      const qty = Math.max(1, parseInt(document.getElementById('ticketQtyDisplay').textContent, 10) || 1);
+      const paymentMethod = state.draft.paymentMethod;
+      const total = qty * state.ticketPrice;
+      const code = generateTicketCode();
+
+      const newGuest = {
+        id: 'g-' + Date.now(),
+        code,
+        name,
+        phone,
+        qty,
+        paymentMethod,
+        total,
+        checkedIn: false,
+        createdAt: 'עכשיו'
+      };
+
+      state.guests.unshift(newGuest);
+      state.activeTicket = { ...newGuest };
+      state.draft.name = name;
+      state.draft.phone = phone;
+      saveState();
+      renderAll();
+      document.getElementById('officialTicketSection').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      showToast(`הכרטיס ${code} הונפק בהצלחה עבור ${name}`);
+    }
+
+    function startNewBooking() {
+      document.getElementById('guestName').value = '';
+      document.getElementById('guestPhone').value = '';
+      state.draft.name = '';
+      state.draft.phone = '';
+      state.draft.qty = 1;
+      saveState();
+      renderBookingTotals();
+      document.getElementById('guestName').focus();
+      showToast('מוכן להזמנת כרטיס נוסף');
+    }
+
+    function copyTicketCode() {
+      if (!state.activeTicket) return;
+      copyToClipboard(state.activeTicket.code, `קוד הכרטיס ${state.activeTicket.code} הועתק`);
+    }
+
+    function downloadTicketImage() {
+      const canvas = document.getElementById('ticketBarcodeCanvas');
+      if (!canvas || !state.activeTicket) return;
+      try {
+        const link = document.createElement('a');
+        link.download = `ticket-${state.activeTicket.code}.png`;
+        link.href = canvas.toDataURL('image/png');
+        link.click();
+        showToast('תמונת הכרטיס נשמרה');
+      } catch (err) {
+        showToast('לא ניתן לייצא תמונה בדפדפן זה');
+      }
+    }
+
+    // Draw QR-style matrix + Barcode on Canvas
+    function drawTicketCanvas() {
+      const canvas = document.getElementById('ticketBarcodeCanvas');
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+      const dpr = window.devicePixelRatio || 1;
+      const rect = canvas.getBoundingClientRect();
+      const width = Math.max(280, Math.floor(rect.width || 400));
+      const height = Math.max(120, Math.floor(rect.height || 144));
+
+      canvas.width = width * dpr;
+      canvas.height = height * dpr;
+      ctx.scale(dpr, dpr);
+
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fillRect(0, 0, width, height);
+
+      const ticket = state.activeTicket || {
+        code: 'TOM-1042',
+        name: 'אורח טועמיה',
+        qty: 1,
+        total: state.ticketPrice
+      };
+
+      // Draw QR block on the right (RTL)
+      const qrSize = Math.min(96, height - 28);
+      const qrX = width - qrSize - 16;
+      const qrY = (height - qrSize) / 2;
+      const cells = 11;
+      const cellSize = qrSize / cells;
+
+      let seed = 0;
+      const seedStr = `${ticket.code}|${ticket.name}|${ticket.qty}`;
+      for (let i = 0; i < seedStr.length; i++) {
+        seed = ((seed << 5) - seed) + seedStr.charCodeAt(i);
+        seed |= 0;
+      }
+
+      ctx.fillStyle = '#2B1E14';
+      for (let r = 0; r < cells; r++) {
+        for (let c = 0; c < cells; c++) {
+          const isCornerFinder =
+            (r < 3 && c < 3) ||
+            (r < 3 && c >= cells - 3) ||
+            (r >= cells - 3 && c < 3);
+
+          let filled = false;
+          if (isCornerFinder) {
+            const border = r === 0 || r === 2 || r === cells - 3 || r === cells - 1 ||
+                           c === 0 || c === 2 || c === cells - 3 || c === cells - 1;
+            const center = (r === 1 && c === 1) || (r === 1 && c === cells - 2) || (r === cells - 2 && c === 1);
+            filled = border || center;
+          } else {
+            const hashVal = Math.abs(Math.sin(seed + r * 31 + c * 17) * 10000);
+            filled = (hashVal % 2) > 0.95;
+          }
+
+          if (filled) {
+            ctx.fillRect(
+              Math.floor(qrX + c * cellSize),
+              Math.floor(qrY + r * cellSize),
+              Math.ceil(cellSize),
+              Math.ceil(cellSize)
+            );
+          }
+        }
+      }
+
+      // Draw linear barcode + code text on left side
+      const barAreaX = 18;
+      const barAreaW = Math.max(120, qrX - barAreaX - 18);
+      const barTop = 20;
+      const barH = height - 56;
+
+      ctx.fillStyle = '#2B1E14';
+      let cursorX = barAreaX;
+      for (let i = 0; i < 44; i++) {
+        const n = Math.abs(Math.cos(seed * 0.13 + i * 7.3));
+        const barW = n > 0.65 ? 3 : (n > 0.3 ? 2 : 1);
+        const gapW = (i % 3 === 0) ? 3 : 2;
+        if (cursorX + barW < barAreaX + barAreaW) {
+          if (i % 2 === 0 || n > 0.45) {
+            ctx.fillRect(cursorX, barTop, barW, barH);
+          }
+        }
+        cursorX += barW + gapW;
+      }
+
+      ctx.fillStyle = '#2B1E14';
+      ctx.font = 'bold 14px monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText(ticket.code, barAreaX + barAreaW / 2, height - 12);
+    }
+
+    // Scanner Logic
+    async function toggleCameraScanner() {
+      const box = document.getElementById('cameraPreviewBox');
+      const video = document.getElementById('scannerVideo');
+      const fallback = document.getElementById('cameraFallbackMsg');
+      const label = document.getElementById('cameraToggleLabel');
+
+      if (cameraStream) {
+        cameraStream.getTracks().forEach(t => t.stop());
+        cameraStream = null;
+        video.srcObject = null;
+        video.classList.add('hidden');
+        fallback.classList.remove('hidden');
+        box.classList.add('hidden');
+        label.textContent = 'הפעל מצלמה';
+        return;
+      }
+
+      box.classList.remove('hidden');
+      label.textContent = 'כבה מצלמה';
+
+      if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+        try {
+          cameraStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+          video.srcObject = cameraStream;
+          video.classList.remove('hidden');
+          fallback.classList.add('hidden');
+          showToast('המצלמה הופעלה');
+        } catch (err) {
+          video.classList.add('hidden');
+          fallback.classList.remove('hidden');
+          showToast('מצלמה לא זמינה — ניתן לבדוק ידנית לפי קוד');
+        }
+      } else {
+        video.classList.add('hidden');
+        fallback.classList.remove('hidden');
+      }
+    }
+
+    function verifyManualCode() {
+      const rawCode = document.getElementById('manualCodeInput').value.trim().toUpperCase();
+      const resultBox = document.getElementById('scanResultBox');
+      resultBox.classList.remove('hidden');
+
+      if (!rawCode) {
+        resultBox.className = 'p-3.5 rounded-2xl border bg-shabbat-goldSoft border-shabbat-gold/40 text-shabbat-ink text-sm font-bold';
+        resultBox.textContent = 'נא להזין קוד כרטיס לבדיקה.';
+        return;
+      }
+
+      const guest = state.guests.find(g => g.code.toUpperCase() === rawCode);
+      if (!guest) {
+        resultBox.className = 'p-3.5 rounded-2xl border bg-shabbat-wineSoft border-shabbat-wine/30 text-shabbat-wine text-sm font-bold';
+        resultBox.textContent = `לא נמצא כרטיס עם הקוד ${rawCode}.`;
+        return;
+      }
+
+      guest.checkedIn = true;
+      if (state.activeTicket && state.activeTicket.code === guest.code) {
+        state.activeTicket.checkedIn = true;
+      }
+      saveState();
+      renderAll();
+
+      resultBox.className = 'p-3.5 rounded-2xl border bg-shabbat-sageSoft border-shabbat-sage/30 text-shabbat-sage text-sm font-extrabold';
+      resultBox.textContent = `✓ הכרטיס ${guest.code} אושר לכניסה — ${guest.name} (${guest.qty} כרטיסים, ${guest.paymentMethod})`;
+    }
+
+    // Guest List & Filtering
+    function setGuestFilter(filterName) {
+      state.guestFilter = filterName;
+      saveState();
+      renderGuestFilterButtons();
+      renderGuestsList();
+    }
+
+    function toggleGuestCheckin(guestId) {
+      const guest = state.guests.find(g => g.id === guestId);
+      if (!guest) return;
+      guest.checkedIn = !guest.checkedIn;
+      if (state.activeTicket && state.activeTicket.code === guest.code) {
+        state.activeTicket.checkedIn = guest.checkedIn;
+      }
+      saveState();
+      renderAll();
+      showToast(guest.checkedIn ? `${guest.name} סומן כנכנס` : `${guest.name} הוחזר לממתינים`);
+    }
+
+    // Modals: Payment & Reset
+    function openPaymentModal() {
+      document.getElementById('modalRecipientInput').value = state.recipientName;
+      document.getElementById('modalPaymentPhoneInput').value = state.paymentPhone;
+      document.getElementById('modalTicketPriceInput').value = state.ticketPrice;
+      document.getElementById('paymentModal').classList.remove('hidden');
+    }
+
+    function closePaymentModal() {
+      document.getElementById('paymentModal').classList.add('hidden');
+    }
+
+    function savePaymentSettings(event) {
+      event.preventDefault();
+      state.recipientName = document.getElementById('modalRecipientInput').value.trim() || DEFAULT_STATE.recipientName;
+      state.paymentPhone = document.getElementById('modalPaymentPhoneInput').value.trim() || DEFAULT_STATE.paymentPhone;
+      state.ticketPrice = Math.max(0, parseInt(document.getElementById('modalTicketPriceInput').value, 10) || 0);
+
+      state.guests = state.guests.map(g => ({
+        ...g,
+        total: (parseInt(g.qty, 10) || 1) * state.ticketPrice
+      }));
+
+      if (state.activeTicket) {
+        state.activeTicket.total = (parseInt(state.activeTicket.qty, 10) || 1) * state.ticketPrice;
+      }
+
+      saveState();
+      closePaymentModal();
+      renderAll();
+      showToast('הגדרות התשלום נשמרו');
+    }
+
+    function openResetModal() {
+      document.getElementById('resetModal').classList.remove('hidden');
+    }
+
+    function closeResetModal() {
+      document.getElementById('resetModal').classList.add('hidden');
+    }
+
+    function confirmResetRoomData() {
+      const keepAdmin = state.isAdminUnlocked;
+      state = structuredClone(DEFAULT_STATE);
+      state.guests = [];
+      state.activeTicket = null;
+      state.isAdminUnlocked = keepAdmin;
+      saveState();
+      closeResetModal();
+      cancelAdminGuestEdit();
+      renderAll();
+      showToast('נתוני החדר אופסו בהצלחה');
+    }
+
+    // Navigation Tabs
+    function switchTab(tabName) {
+      state.activeTab = tabName;
+      saveState();
+      renderTabs();
+    }
+
+    // Render Functions
+    function renderAll() {
+      renderHeaderAndStatus();
+      renderInstallBanner();
+      renderAdminPanel();
+      renderBookingTotals();
+      renderPaymentMethodUI();
+      renderOfficialTicket();
+      renderStats();
+      renderGuestFilterButtons();
+      renderGuestsList();
+      renderTabs();
+      drawTicketCanvas();
+    }
+
+    function renderHeaderAndStatus() {
+      document.getElementById('headerEventTitle').textContent = state.eventTitle;
+      document.getElementById('headerRoomBadge').textContent = `חדר: ${state.roomName}`;
+      document.getElementById('headerSubtitlePrice').textContent = `${state.subtitle} • ${state.ticketPrice} ₪`;
+      document.title = `${state.eventTitle} - כרטיסים, סורק וניהול מוזמנים`;
+
+      const regBadge = document.getElementById('registrationStatusBadge');
+      const closedNotice = document.getElementById('closedRegistrationNotice');
+      const submitBtns = document.querySelectorAll('#ticketBookingForm button[type="submit"]');
+
+      if (state.registrationOpen) {
+        regBadge.textContent = 'פתוח להרשמה';
+        regBadge.className = 'px-3 py-1.5 rounded-full text-xs font-extrabold bg-shabbat-sageSoft text-shabbat-sage border border-shabbat-sage/25';
+        closedNotice.classList.add('hidden');
+        submitBtns.forEach(b => { b.disabled = false; b.classList.remove('opacity-50'); });
+      } else {
+        regBadge.textContent = 'ההרשמה סגורה';
+        regBadge.className = 'px-3 py-1.5 rounded-full text-xs font-extrabold bg-shabbat-wineSoft text-shabbat-wine border border-shabbat-wine/25';
+        closedNotice.classList.remove('hidden');
+        if (!state.isAdminUnlocked) {
+          submitBtns.forEach(b => { b.disabled = true; b.classList.add('opacity-50'); });
+        } else {
+          submitBtns.forEach(b => { b.disabled = false; b.classList.remove('opacity-50'); });
+        }
+      }
+
+      const adminBtn = document.getElementById('adminToggleBtn');
+      const adminIcon = document.getElementById('adminBtnIcon');
+      const adminLabel = document.getElementById('adminBtnLabel');
+
+      if (state.isAdminUnlocked) {
+        adminBtn.className = 'px-3 py-1.5 rounded-xl text-xs sm:text-sm font-bold border transition flex items-center gap-1.5 cursor-pointer bg-shabbat-goldSoft text-shabbat-accent border-shabbat-gold';
+        adminIcon.textContent = '🔓';
+        adminLabel.textContent = 'מנהל פעיל';
+      } else {
+        adminBtn.className = 'px-3 py-1.5 rounded-xl text-xs sm:text-sm font-bold border transition flex items-center gap-1.5 cursor-pointer bg-shabbat-card hover:bg-shabbat-goldSoft text-shabbat-ink border-shabbat-border';
+        adminIcon.textContent = '🔒';
+        adminLabel.textContent = 'מצב מנהל';
+      }
+    }
+
+    function renderInstallBanner() {
+      const banner = document.getElementById('installBanner');
+      if (state.installBannerDismissed) {
+        banner.classList.add('hidden');
+      } else {
+        banner.classList.remove('hidden');
+      }
+    }
+
+    function renderAdminPanel() {
+      const panel = document.getElementById('adminEditorPanel');
+      if (state.isAdminUnlocked) {
+        panel.classList.remove('hidden');
+        populateAdminEventForm();
+      } else {
+        panel.classList.add('hidden');
+      }
+    }
+
+    function renderBookingTotals() {
+      const qty = Math.max(1, parseInt(state.draft.qty, 10) || 1);
+      const total = qty * state.ticketPrice;
+      document.getElementById('unitPricePill').textContent = `${state.ticketPrice} ₪`;
+      document.getElementById('ticketQtyDisplay').textContent = qty;
+      document.getElementById('totalPriceDisplay').textContent = `${total} ₪`;
+      document.getElementById('transferAmountText').textContent = `${total} ₪`;
+    }
+
+    function renderPaymentMethodUI() {
+      const selected = state.draft.paymentMethod || 'ביט';
+      document.querySelectorAll('.payment-method-btn').forEach(btn => {
+        const isSelected = btn.dataset.method === selected;
+        btn.className = isSelected
+          ? 'payment-method-btn py-3 px-2 rounded-xl border-2 text-xs sm:text-sm font-extrabold transition flex flex-col items-center justify-center gap-1 cursor-pointer bg-shabbat-goldSoft border-shabbat-accent text-shabbat-ink'
+          : 'payment-method-btn py-3 px-2 rounded-xl border text-xs sm:text-sm font-extrabold transition flex flex-col items-center justify-center gap-1 cursor-pointer bg-shabbat-card border-shabbat-border text-shabbat-ink hover:bg-shabbat-goldSoft/60';
+      });
+
+      const transferBox = document.getElementById('transferStepBox');
+      const cashBox = document.getElementById('cashIssueBox');
+      const stepTitle = document.getElementById('transferStepTitle');
+      const recipientLabel = document.getElementById('transferRecipientLabel');
+      const phoneDisplay = document.getElementById('paymentPhoneDisplay');
+      const appBtn = document.getElementById('openPaymentAppBtn');
+      const customNoteEl = document.getElementById('customPaymentNoteDisplay');
+      const total = (parseInt(state.draft.qty, 10) || 1) * state.ticketPrice;
+
+      phoneDisplay.textContent = state.paymentPhone;
+
+      if (state.customPaymentNote) {
+        customNoteEl.textContent = state.customPaymentNote;
+        customNoteEl.classList.remove('hidden');
+      } else {
+        customNoteEl.classList.add('hidden');
+      }
+
+      if (selected === 'מזומן בכניסה') {
+        transferBox.classList.add('hidden');
+        cashBox.classList.remove('hidden');
+      } else {
+        transferBox.classList.remove('hidden');
+        cashBox.classList.add('hidden');
+        const appWord = selected === 'פייבוקס' ? 'פייבוקס' : 'ביט';
+        stepTitle.textContent = `העברת תשלום ב${appWord}`;
+        recipientLabel.innerHTML = `מוטב: ${escapeHtml(state.recipientName)} • סכום: <strong id="transferAmountText">${total} ₪</strong>`;
+        appBtn.textContent = `פתח אפליקציית ${appWord}`;
+      }
+    }
+
+    function renderOfficialTicket() {
+      const section = document.getElementById('officialTicketSection');
+      const ticket = state.activeTicket;
+      if (!ticket) {
+        section.classList.add('hidden');
+        return;
+      }
+      section.classList.remove('hidden');
+      document.getElementById('ticketCardEventTitle').textContent = state.eventTitle;
+      document.getElementById('ticketCardRoomSub').textContent = `חדר: ${state.roomName}`;
+      document.getElementById('ticketCodeDisplay').textContent = ticket.code;
+      document.getElementById('ticketGuestName').textContent = ticket.name;
+      document.getElementById('ticketEntriesCount').textContent = `${ticket.qty} ${ticket.qty === 1 ? 'כרטיס' : 'כרטיסים'}`;
+      document.getElementById('ticketGuestPhone').textContent = ticket.phone;
+      document.getElementById('ticketPaymentMethod').textContent = ticket.paymentMethod;
+      document.getElementById('ticketAmountSummary').textContent = `• ${ticket.total} ₪`;
+
+      const checkinBadge = document.getElementById('ticketCheckinBadge');
+      if (ticket.checkedIn) {
+        checkinBadge.textContent = '✓ נכנס בפועל';
+        checkinBadge.className = 'px-2.5 py-0.5 rounded-full bg-shabbat-sageSoft text-shabbat-sage font-extrabold';
+      } else {
+        checkinBadge.textContent = 'ממתין לסריקה בכניסה';
+        checkinBadge.className = 'px-2.5 py-0.5 rounded-full bg-shabbat-goldSoft text-shabbat-accent font-bold';
+      }
+    }
+
+    function renderStats() {
+      const totalTickets = state.guests.reduce((sum, g) => sum + (parseInt(g.qty, 10) || 0), 0);
+      const checkedInTickets = state.guests
+        .filter(g => g.checkedIn)
+        .reduce((sum, g) => sum + (parseInt(g.qty, 10) || 0), 0);
+      const revenue = state.guests.reduce((sum, g) => sum + ((parseInt(g.qty, 10) || 0) * state.ticketPrice), 0);
+
+      document.getElementById('statTotalTickets').textContent = totalTickets;
+      document.getElementById('statCheckedIn').textContent = checkedInTickets;
+      document.getElementById('statRevenue').textContent = `${revenue} ₪`;
+    }
+
+    function renderGuestFilterButtons() {
+      document.querySelectorAll('.guest-filter-btn').forEach(btn => {
+        const active = btn.dataset.filter === state.guestFilter;
+        btn.className = active
+          ? 'guest-filter-btn flex-1 py-2 px-3 rounded-xl text-xs sm:text-sm font-extrabold transition cursor-pointer bg-shabbat-surface text-shabbat-ink shadow-sm'
+          : 'guest-filter-btn flex-1 py-2 px-3 rounded-xl text-xs sm:text-sm font-bold transition cursor-pointer text-shabbat-muted hover:text-shabbat-ink';
+      });
+    }
+
+    function renderGuestsList() {
+      const container = document.getElementById('guestsListContainer');
+      const filtered = state.guests.filter(g => {
+        if (state.guestFilter === 'pending') return !g.checkedIn;
+        if (state.guestFilter === 'checkedIn') return Boolean(g.checkedIn);
+        return true;
+      });
+
+      if (filtered.length === 0) {
+        container.innerHTML = `
+          <div class="text-center py-8 px-4 rounded-2xl bg-shabbat-card border border-shabbat-border text-sm text-shabbat-muted font-semibold">
+            אין רשומות להצגה בסינון הנוכחי.
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = filtered.map(g => {
+        const amount = (parseInt(g.qty, 10) || 1) * state.ticketPrice;
+        const statusPill = g.checkedIn
+          ? `<span class="px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-shabbat-sageSoft text-shabbat-sage">נכנס</span>`
+          : `<span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-shabbat-goldSoft text-shabbat-accent">ממתין</span>`;
+
+        const editBtnHtml = state.isAdminUnlocked
+          ? `<button type="button" onclick="startEditGuest('${g.id}')" class="px-2.5 py-1.5 rounded-xl bg-shabbat-goldSoft hover:bg-shabbat-gold/30 text-shabbat-accent border border-shabbat-gold/40 text-xs font-extrabold transition cursor-pointer">ערוך</button>`
+          : '';
+
+        return `
+          <div class="p-3.5 rounded-2xl bg-shabbat-card border border-shabbat-border flex items-center justify-between gap-3 flex-wrap">
+            <div class="min-w-0 space-y-1">
+              <div class="flex items-center gap-2 flex-wrap">
+                <span class="font-extrabold text-sm sm:text-base text-shabbat-ink">${escapeHtml(g.name)}</span>
+                <span class="font-mono text-xs font-bold px-2 py-0.5 rounded-lg bg-shabbat-surface border border-shabbat-border text-shabbat-ink">${escapeHtml(g.code)}</span>
+                ${statusPill}
+              </div>
+              <p class="text-xs text-shabbat-muted font-medium">
+                ${escapeHtml(g.phone)} • ${g.qty} ${g.qty === 1 ? 'כרטיס' : 'כרטיסים'} • ${escapeHtml(g.paymentMethod)} • <strong>${amount} ₪</strong>
+              </p>
+            </div>
+
+            <div class="flex items-center gap-2 mr-auto sm:mr-0">
+              ${editBtnHtml}
+              <button type="button" onclick="toggleGuestCheckin('${g.id}')" class="px-3 py-1.5 rounded-xl border text-xs font-extrabold transition cursor-pointer ${g.checkedIn ? 'bg-shabbat-surface text-shabbat-muted border-shabbat-border hover:text-shabbat-ink' : 'bg-shabbat-sage text-white border-shabbat-sage hover:opacity-95'}">
+                ${g.checkedIn ? 'בטל כניסה' : 'אשר כניסה'}
+              </button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderTabs() {
+      const tab = state.activeTab || 'ticket';
+      document.getElementById('tab-ticket').classList.toggle('hidden', tab !== 'ticket');
+      document.getElementById('tab-scanner').classList.toggle('hidden', tab !== 'scanner');
+      document.getElementById('tab-guests').classList.toggle('hidden', tab !== 'guests');
+
+      document.querySelectorAll('.bottom-nav-btn').forEach(btn => {
+        const isActive = btn.dataset.nav === tab;
+        btn.className = isActive
+          ? 'bottom-nav-btn py-2 px-2 rounded-xl flex flex-col items-center justify-center gap-0.5 text-xs font-extrabold transition cursor-pointer bg-shabbat-goldSoft text-shabbat-accent'
+          : 'bottom-nav-btn py-2 px-2 rounded-xl flex flex-col items-center justify-center gap-0.5 text-xs font-bold transition cursor-pointer text-shabbat-muted hover:text-shabbat-ink';
+      });
+
+      if (tab === 'ticket') {
+        drawTicketCanvas();
+      }
+    }
+
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+    }
+
+    // Query parameter support (?room=...&admin=1)
+    function applyQueryParams() {
+      const params = new URLSearchParams(window.location.search);
+      const roomParam = params.get('room');
+      if (roomParam && roomParam.trim()) {
+        state.roomName = roomParam.trim();
+      }
+      if (params.get('admin') === '1') {
+        state.isAdminUnlocked = true;
+      }
+      saveState();
+    }
+
+    window.addEventListener('resize', () => {
+      drawTicketCanvas();
+    });
+
+    window.addEventListener('DOMContentLoaded', () => {
+      applyQueryParams();
+      renderAll();
+    });
+  </script>
+</body>
+</html>
